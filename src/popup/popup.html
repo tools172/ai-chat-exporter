@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Chat Exporter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- 头部 -->
+    <header class="header">
+      <h1 class="title">🤖 AI Chat Exporter</h1>
+      <p class="subtitle">导出对话记录为 Markdown</p>
+    </header>
+
+    <!-- 站点检测状态 -->
+    <section class="section" id="site-section">
+      <div class="section-header">
+        <span class="section-icon">📍</span>
+        <span>当前站点</span>
+      </div>
+      <div class="site-info" id="site-info">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="site-name">检测中...</span>
+      </div>
+    </section>
+
+    <!-- 进度显示 -->
+    <section class="section hidden" id="progress-section">
+      <div class="section-header">
+        <span class="section-icon">⏳</span>
+        <span>导出进度</span>
+      </div>
+      <div class="progress-container">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <p class="progress-text" id="progress-text">准备中...</p>
+      </div>
+    </section>
+
+    <!-- 操作按钮 -->
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-export" disabled>
+        <span class="btn-icon">📥</span>
+        <span>导出对话</span>
+      </button>
+    </div>
+
+    <!-- 结果信息 -->
+    <div class="result hidden" id="result-box"></div>
+
+    <!-- 设置区域（折叠） -->
+    <details class="settings" id="settings-panel">
+      <summary class="settings-summary">
+        <span class="section-icon">⚙️</span>
+        <span>高级设置 (L3 LLM 配置)</span>
+      </summary>
+      <div class="settings-body">
+        <div class="form-group">
+          <label for="llm-enabled">启用 L3 LLM 提取器</label>
+          <input type="checkbox" id="llm-enabled" />
+          <p class="help-text">
+            L3 是最终兜底层。当 L1 和 L2 都失败时，使用 LLM 语义理解来解析对话。
+            需要配置 API Key。<strong>对话内容会发送给 LLM 提供商。</strong>
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label for="llm-endpoint">API 地址</label>
+          <input type="text" id="llm-endpoint"
+                 placeholder="https://api.openai.com/v1/chat/completions"
+                 class="input-full" />
+          <p class="help-text">支持 OpenAI 兼容接口 (DeepSeek API, 通义千问 API 等)</p>
+        </div>
+
+        <div class="form-group">
+          <label for="llm-key">API Key</label>
+          <input type="password" id="llm-key" placeholder="sk-..." class="input-full" />
+        </div>
+
+        <div class="form-group">
+          <label for="llm-model">模型</label>
+          <input type="text" id="llm-model" placeholder="gpt-4o-mini" class="input-full" />
+        </div>
+
+        <button class="btn btn-secondary btn-sm" id="btn-save-settings">
+          保存设置
+        </button>
+        <span class="save-status hidden" id="save-status">✅ 已保存</span>
+      </div>
+    </details>
+
+    <!-- 底部 -->
+    <footer class="footer">
+      <span class="version">v1.0.0</span>
+      <span class="arch-hint">三层自愈架构: L1站点专用 → L2结构分析 → L3 LLM</span>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
