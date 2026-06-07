@@ -117,20 +117,47 @@ export class MarkdownExporter {
     this.codeBlockMap = new Map();
     let counter = 0;
 
-    // 预处理：保护代码块
+    // 预处理：保护代码块 + 从 Gemini header 提取语言标签
+    // 注意：必须先处理 pre:not(:has(code))，再处理 pre code。
+    // 否则 pre code 替换 <code> 后同一个 <pre> 又匹配 pre:not(:has(code))，产生双重 ```
+
+    // 处理没有 <code> 的裸 <pre> 元素（先处理）
+    container.querySelectorAll('pre:not(:has(code))').forEach(pre => {
+      const ph = `%%CB_${counter++}%%`;
+      this.codeBlockMap.set(ph, `\`\`\`\n${(pre.textContent ?? '').trim()}\n\`\`\``);
+      pre.innerHTML = ph;
+    });
+
+    // 处理 <pre><code>（带 code 的 pre）
     container.querySelectorAll('pre code').forEach(block => {
       const ph = `%%CB_${counter++}%%`;
       const code = block.textContent ?? '';
-      const lang = block.className.match(/language-(\w+)/)?.[1] ?? '';
+      // 优先从 className 取语言，其次从 Gemini 的 code-block-decoration header 取
+      let lang = block.className.match(/language-(\w+)/)?.[1] ?? '';
+      if (!lang) {
+        // Gemini 把语言标签渲染在 <pre> 前的 <div class="code-block-decoration header-formatted"> 中
+        const codeBlock = block.closest('[class*="code-block"]');
+        if (codeBlock) {
+          const header = codeBlock.querySelector('[class*="header-formatted"], [class*="code-block-decoration"]');
+          if (header) {
+            const headerText = (header.textContent ?? '').trim();
+            if (headerText.length > 0 && headerText.length < 20) {
+              lang = headerText.toLowerCase();
+            }
+          }
+        }
+      }
       this.codeBlockMap.set(ph, `\`\`\`${lang}\n${code.trim()}\n\`\`\``);
       const pre = block.closest('pre');
       if (pre) pre.innerHTML = ph;
     });
 
-    container.querySelectorAll('pre:not(:has(code))').forEach(pre => {
-      const ph = `%%CB_${counter++}%%`;
-      this.codeBlockMap.set(ph, `\`\`\`\n${(pre.textContent ?? '').trim()}\n\`\`\``);
-      pre.innerHTML = ph;
+    // 移除代码块语言标签 header，避免在 Markdown 中产生多余文本
+    container.querySelectorAll('[class*="code-block-decoration"],[class*="header-formatted"]').forEach(header => {
+      const text = (header.textContent ?? '').trim();
+      if (text.length > 0 && text.length < 20) {
+        header.remove();
+      }
     });
 
     container.querySelectorAll('code:not(pre code)').forEach(code => {

@@ -57,8 +57,13 @@ export abstract class BaseExtractor implements IExtractor {
       const conversation = this.buildConversation(messages, title);
       this.postExtract(conversation);
 
+      const isValid = this.validate(messages);
+      if (!isValid) {
+        console.warn(`[${this._name}] Validation failed: missing user or assistant messages`);
+      }
+
       return new ExtractionResult(true, conversation, this._layer, '', {
-        messageCount: messages.length, extractor: this._name
+        messageCount: messages.length, extractor: this._name, validated: isValid
       });
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);

@@ -67,27 +67,79 @@ export class ExtractionPipeline {
     const errors: string[] = [];
     let conversation: ConversationData | null = null;
     let usedLayer = '';
+    let terminalError: string | null = null;
+    const layerResults: { conversation: ConversationData; usedLayer: string; label: string; qualityScore: number }[] = [];
 
     for (const { extractor, label } of this.chain) {
+      if (terminalError) {
+        console.log(`[Pipeline] Skipping ${label} — terminal error: ${terminalError}`);
+        break;
+      }
+
       this.notify({ phase: 'extract', message: `Trying ${label}...`, layer: extractor.layer });
       console.log(`[Pipeline] Trying ${label}...`);
 
       try {
         const result = await extractor.extract();
         if (result.success && result.conversation && !result.conversation.isEmpty) {
-          conversation = result.conversation;
-          usedLayer = extractor.layer;
-          console.log(`[Pipeline] ✅ ${label} succeeded (${conversation!.messageCount} msgs)`);
+          const qualityScore = this.assessQuality(result.conversation);
+          console.log(`[Pipeline] ✅ ${label} succeeded (${result.conversation.messageCount} msgs, quality: ${qualityScore}/100)`);
+
+          layerResults.push({
+            conversation: result.conversation,
+            usedLayer: extractor.layer,
+            label,
+            qualityScore
+          });
+
+          // L1 质量达标 → 直接使用
+          if (extractor.layer === 'L1' && qualityScore >= 50) {
+            console.log(`[Pipeline] L1 quality OK (${qualityScore}), using L1 result`);
+            break;
+          }
+
+          // L1 质量不足 → 降级 L2
+          if (extractor.layer === 'L1' && qualityScore < 50) {
+            console.warn(`[Pipeline] ⚠️ L1 quality LOW (${qualityScore}), trying L2 as fallback...`);
+            continue;
+          }
+
+          // L2/L3 成功
           break;
         }
         const reason = result.error || 'Empty conversation';
         errors.push(`${label}: ${reason}`);
         console.warn(`[Pipeline] ❌ ${label} failed: ${reason}`);
+
+        if (this.isNoContentError(reason)) {
+          terminalError = reason;
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         errors.push(`${label}: ${msg}`);
         console.warn(`[Pipeline] ❌ ${label} threw: ${msg}`);
+
+        if (this.isNoContentError(msg)) {
+          terminalError = msg;
+        }
       }
+    }
+
+    // 多层结果比较，选最优
+    if (layerResults.length > 1) {
+      const best = this.pickBest(layerResults);
+      conversation = best.conversation;
+      usedLayer = best.usedLayer;
+    } else if (layerResults.length === 1) {
+      conversation = layerResults[0].conversation;
+      usedLayer = layerResults[0].usedLayer;
+    }
+
+    // 终端错误且无结果
+    if (terminalError && !conversation) {
+      this._state = 'error';
+      this.notify({ phase: 'error', message: terminalError });
+      return { success: false, conversation: null, usedLayer: '', errors: [terminalError] };
     }
 
     if (conversation) {
@@ -99,6 +151,62 @@ export class ExtractionPipeline {
     this._state = 'error';
     this.notify({ phase: 'error', message: `All layers failed: ${errors.join('; ')}` });
     return { success: false, conversation: null, usedLayer: '', errors };
+  }
+
+  /** 判断是否为终端错误（无对话内容，不可恢复，不应降级到后续层） */
+  private isNoContentError(msg: string): boolean {
+    return /未检测到.*对话|no conversation|没有.*对话|无.*对话|not.*found|cannot find/i.test(msg);
+  }
+
+  /** 质量评估：对提取结果打分（0-100） */
+  private assessQuality(conv: ConversationData): number {
+    const msgs = conv.messages;
+    const total = msgs.length;
+    let score = 100;
+
+    const hasUser = msgs.some((m: any) => m.isUser);
+    const hasAssistant = msgs.some((m: any) => m.isAssistant);
+    if (!hasUser || !hasAssistant) { score -= 50; }
+
+    const avgLen = msgs.reduce((s: number, m: any) => s + m.content.length, 0) / total;
+    if (avgLen < 20) { score -= 40; }
+    else if (avgLen < 50) { score -= 20; }
+
+    try {
+      const container = DomUtils.findChatContainer();
+      if (container && container.children.length > 0) {
+        const ratio = total / container.children.length;
+        if (ratio < 0.3) { score -= 30; }
+        else if (ratio < 0.5) { score -= 15; }
+      }
+    } catch { /* DOM 不可用 */ }
+
+    try {
+      const cc = DomUtils.findChatContainer();
+      if (cc?.textContent) {
+        const pageLen = cc.textContent.trim().length;
+        const extLen = msgs.reduce((s: number, m: any) => s + m.content.length, 0);
+        if (pageLen > 0) {
+          const ratio = extLen / pageLen;
+          if (ratio < 0.1) { score -= 40; }
+          else if (ratio < 0.3) { score -= 20; }
+        }
+      }
+    } catch { /* DOM 不可用 */ }
+
+    return Math.max(0, score);
+  }
+
+  /** 从多层结果中选最优 */
+  private pickBest(results: { conversation: ConversationData; usedLayer: string; label: string; qualityScore: number }[]): typeof results[0] {
+    const scored = results.map(r => ({
+      ...r,
+      composite: r.conversation.messageCount * 10 +
+        r.conversation.messages.reduce((s: number, m: any) => s + m.content.length, 0) / r.conversation.messageCount +
+        r.qualityScore * 2
+    }));
+    scored.sort((a, b) => b.composite - a.composite);
+    return scored[0];
   }
 
   private setupChain(): void {

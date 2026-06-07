@@ -298,42 +298,87 @@ function createGeminiFixture() {
   return `
     <div id="gemini-app">
       <header role="banner">Gemini</header>
-      <main role="main" style="overflow-y: auto; height: 600px;">
-        <div data-message-role="user" class="message-wrapper">
-          <div class="user-query">
-            <p>What is the difference between <code>let</code> and <code>var</code> in JavaScript?</p>
-          </div>
-        </div>
-        <div data-message-role="model" class="message-wrapper model-response">
-          <div class="response-content">
-            <p>The key differences between <code>let</code> and <code>var</code>:</p>
-            <table>
-              <tr><th>Feature</th><th>var</th><th>let</th></tr>
-              <tr><td>Scope</td><td>Function</td><td>Block</td></tr>
-              <tr><td>Hoisting</td><td>Yes (undefined)</td><td>Yes (TDZ)</td></tr>
-              <tr><td>Redeclaration</td><td>Allowed</td><td>Not allowed</td></tr>
-            </table>
-            <div class="sources-container">
-              <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/let">MDN: let</a>
-            </div>
-          </div>
-        </div>
-        <div data-message-role="user" class="message-wrapper">
-          <div class="user-query">
-            <p>Show me an example of the Temporal Dead Zone</p>
-          </div>
-        </div>
-        <div data-message-role="model" class="message-wrapper model-response">
-          <div class="response-content">
-            <pre><code class="language-javascript">// Temporal Dead Zone (TDZ) example
-console.log(x); // ReferenceError: Cannot access 'x' before initialization
+      <main role="main">
+        <div id="chat-history" class="chat-history-scroll-container lm">
+          <infinite-scroller class="chat-history" data-test-id="chat-history-container">
+            <div class="conversation-container message-actions-hover-boundary ng-star-inserted" id="test-conv-001" style="min-height: 400px;">
+              <user-query class="ng-star-inserted">
+                <span class="user-query-container">
+                  <user-query-content class="user-query-container">
+                    <div class="user-query-container">
+                      <div class="query-text">What is the difference between <code>let</code> and <code>var</code> in JavaScript?</div>
+                    </div>
+                  </user-query-content>
+                </span>
+              </user-query>
+              <model-response class="enable-lr26-response-chrome-updates ng-star-inserted">
+                <div>
+                  <response-container>
+                    <div class="presented-response-container">
+                      <div class="response-container-content">
+                        <div class="response-content">
+                          <structured-content-container class="model-response-text" style="height: auto;">
+                            <div class="container">
+                              <message-content id="message-content-id-r_test1" class="ng-star-inserted">
+                                <div class="markdown markdown-main-panel stronger" id="model-response-message-contentr_test1">
+                                  <p>The key differences between <code>let</code> and <code>var</code>:</p>
+                                  <table>
+                                    <tr><th>Feature</th><th>var</th><th>let</th></tr>
+                                    <tr><td>Scope</td><td>Function</td><td>Block</td></tr>
+                                    <tr><td>Hoisting</td><td>Yes (undefined)</td><td>Yes (TDZ)</td></tr>
+                                    <tr><td>Redeclaration</td><td>Allowed</td><td>Not allowed</td></tr>
+                                  </table>
+                                  <div class="sources-container">
+                                    <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/let">MDN: let</a>
+                                  </div>
+                                </div>
+                              </message-content>
+                            </div>
+                          </structured-content-container>
+                        </div>
+                      </div>
+                    </div>
+                  </response-container>
+                </div>
+              </model-response>
+              <user-query class="ng-star-inserted">
+                <span class="user-query-container">
+                  <user-query-content class="user-query-container">
+                    <div class="user-query-container">
+                      <div class="query-text">Show me an example of the Temporal Dead Zone</div>
+                    </div>
+                  </user-query-content>
+                </span>
+              </user-query>
+              <model-response class="enable-lr26-response-chrome-updates ng-star-inserted">
+                <div>
+                  <response-container>
+                    <div class="presented-response-container">
+                      <div class="response-container-content">
+                        <div class="response-content">
+                          <structured-content-container class="model-response-text" style="height: auto;">
+                            <div class="container">
+                              <message-content id="message-content-id-r_test2" class="ng-star-inserted">
+                                <div class="markdown markdown-main-panel stronger" id="model-response-message-contentr_test2">
+                                  <pre><code class="language-javascript">// Temporal Dead Zone (TDZ) example
+console.log(x); // ReferenceError
 let x = 10;
 
-// Compare with var
-console.log(y); // undefined (no error)
+console.log(y); // undefined
 var y = 10;</code></pre>
-            <p>The TDZ exists from the start of the block until the <code>let</code> declaration is reached.</p>
-          </div>
+                                  <p>The TDZ exists from the start of the block until the <code>let</code> declaration is reached.</p>
+                                </div>
+                              </message-content>
+                            </div>
+                          </structured-content-container>
+                        </div>
+                      </div>
+                    </div>
+                  </response-container>
+                </div>
+              </model-response>
+            </div>
+          </infinite-scroller>
         </div>
       </main>
     </div>`;

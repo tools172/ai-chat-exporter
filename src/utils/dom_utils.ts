@@ -143,10 +143,90 @@ export class DomUtils {
   static cleanText(text: string | null | undefined): string {
     if (!text) return '';
     return text
-      .replace(/ /g, ' ')
-      .replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
+      .replace(/ /g, ' ')                       // &nbsp; → 普通空格
+      .replace(/\r\n/g, '\n').replace(/\r/g, '\n')  // 统一换行符
+      .replace(/\n{2,}/g, '\n\n')               // 2+ 连续空行 → 1 个空行
       .trim();
+  }
+
+  /**
+   * 渲染感知的文本提取 —— 模拟浏览器空白折叠行为
+   *
+   * textContent 会保留 HTML 源码中所有嵌套缩进的空格和换行，
+   * 但浏览器渲染时块级元素之间的空白会被折叠。
+   * 本方法遍历 DOM 树，按渲染规则生成文本：
+   * - 块级元素（div,p,h1-h6,li,...）→ 内容前后换行
+   * - 内联元素（span,a,b,...）→ 内容拼接，连续空白折叠为一个空格
+   * - <pre>/<code> → 保留原始格式
+   * - 隐藏元素（display:none, hidden, aria-hidden）→ 跳过
+   */
+  static getRenderedText(element: HTMLElement): string {
+    const BLOCK_TAGS = new Set([
+      'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+      'li', 'section', 'article', 'header', 'footer', 'nav',
+      'main', 'table', 'tr', 'ul', 'ol', 'blockquote', 'hr',
+      'br', 'pre', 'form', 'fieldset'
+    ]);
+
+    const lines: string[] = [];
+    const inlineBuffer: string[] = [];
+
+    const flushInline = () => {
+      const text = inlineBuffer.join('').replace(/\s+/g, ' ').trim();
+      if (text) lines.push(text);
+      inlineBuffer.length = 0;
+    };
+
+    const walk = (node: Node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        inlineBuffer.push(node.textContent || '');
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+      const el = node as HTMLElement;
+      const tag = el.tagName.toLowerCase();
+
+      // 隐藏元素跳过（含屏幕阅读器专用标签）
+      if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return;
+      const cls = (el.className || '').toLowerCase();
+      if (cls.includes('cdk-visually-hidden') || cls.includes('screen-reader')) return;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return;
+
+      // <pre>/<code> 保留原始格式
+      if (tag === 'pre' || tag === 'code') {
+        flushInline();
+        lines.push((el.textContent || '').replace(/\t/g, '    ').trimEnd());
+        return;
+      }
+
+      // <br> 强制换行
+      if (tag === 'br') {
+        flushInline();
+        return;
+      }
+
+      const isBlock = BLOCK_TAGS.has(tag);
+      if (isBlock) flushInline();
+
+      // 遍历子节点（含 Shadow DOM）
+      if ((el as any).shadowRoot) {
+        for (const child of Array.from((el as any).shadowRoot.childNodes) as Node[]) {
+          walk(child);
+        }
+      }
+      for (const child of Array.from(el.childNodes) as Node[]) {
+        walk(child);
+      }
+
+      if (isBlock) flushInline();
+    };
+
+    walk(element);
+    flushInline();
+
+    return lines.join('\n').trim();
   }
 
   static getInnerHTML(element: HTMLElement): string {
