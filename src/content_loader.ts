@@ -26,7 +26,7 @@ class ContentLoader {
   }
 
   private async handleMessage(
-    req: { action: string },
+    req: { action: string; format?: string },
     sendResponse: (resp: Record<string, unknown>) => void
   ): Promise<void> {
     switch (req.action) {
@@ -35,7 +35,7 @@ class ContentLoader {
         break;
       case 'export':
         sendResponse({ status: 'started' });
-        await this.runExport();
+        await this.runExport(req.format === 'jsonl' ? 'jsonl' : 'md');
         break;
       case 'get_status':
         sendResponse({ isRunning: this.isRunning });
@@ -57,7 +57,7 @@ class ContentLoader {
     };
   }
 
-  private async runExport(): Promise<void> {
+  private async runExport(format: 'md' | 'jsonl' = 'md'): Promise<void> {
     if (this.isRunning) {
       this.sendToPopup({ type: 'error', message: '已有导出任务在运行' });
       return;
@@ -73,12 +73,14 @@ class ContentLoader {
     try {
       const result = await pipeline.execute();
       if (result.success && result.conversation) {
-        const { filename, markdown } = exporter.download(result.conversation as Conversation);
+        const { filename, content } = format === 'jsonl'
+          ? exporter.downloadJSONL(result.conversation as Conversation)
+          : exporter.download(result.conversation as Conversation);
         this.sendToPopup({
           type: 'result', success: true, filename,
           usedLayer: result.usedLayer,
           messageCount: result.conversation.messageCount,
-          markdownPreview: markdown.substring(0, 500)
+          contentPreview: content.substring(0, 500)
         });
       } else {
         this.sendToPopup({

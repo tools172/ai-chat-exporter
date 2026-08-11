@@ -10,6 +10,7 @@ class PopupController {
   private els: Record<string, HTMLElement | HTMLInputElement | HTMLButtonElement> = {};
   private currentTabId: number | null = null;
   private isExporting = false;
+  private siteReady = false;
 
   async init(): Promise<void> {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -23,14 +24,15 @@ class PopupController {
   }
 
   private cacheElements(): void {
-    const ids = ['status-dot', 'site-name', 'btn-export', 'progress-section',
+    const ids = ['status-dot', 'site-name', 'btn-export-md', 'btn-export-jsonl', 'progress-section',
       'progress-fill', 'progress-text', 'result-box',
       'llm-enabled', 'llm-endpoint', 'llm-key', 'llm-model', 'btn-save-settings', 'save-status'];
     ids.forEach(id => this.els[id] = document.getElementById(id)!);
   }
 
   private bindEvents(): void {
-    (this.els['btn-export'] as HTMLButtonElement).addEventListener('click', () => this.startExport());
+    (this.els['btn-export-md'] as HTMLButtonElement).addEventListener('click', () => this.startExport('md'));
+    (this.els['btn-export-jsonl'] as HTMLButtonElement).addEventListener('click', () => this.startExport('jsonl'));
     (this.els['btn-save-settings'] as HTMLButtonElement).addEventListener('click', () => this.saveSettings());
     chrome.runtime.onMessage.addListener((msg, sender) => this.handleContentMessage(msg, sender));
   }
@@ -38,33 +40,51 @@ class PopupController {
   private async detectSite(): Promise<void> {
     try {
       const resp = await chrome.tabs.sendMessage(this.currentTabId!, { action: 'detect_site' });
-      if (resp?.site) {
+      if (resp?.site && resp.site !== 'unknown') {
+        // 已知站点 → 使用站点专用 L1 提取器
         (this.els['status-dot'] as HTMLElement).className = 'status-dot active';
         (this.els['site-name'] as HTMLElement).textContent = `${resp.siteLabel} — 已检测到对话`;
-        (this.els['btn-export'] as HTMLButtonElement).disabled = false;
+        this.setSiteReady(true);
+      } else if (resp?.site) {
+        // 未知站点 → 仍可通过通用结构分析 (L2) / LLM (L3) 提取
+        (this.els['status-dot'] as HTMLElement).className = 'status-dot active';
+        (this.els['site-name'] as HTMLElement).textContent = '未知站点 — 将尝试通用提取';
+        this.setSiteReady(true);
       } else {
         (this.els['status-dot'] as HTMLElement).className = 'status-dot inactive';
         (this.els['site-name'] as HTMLElement).textContent = '未检测到支持的对话页面';
-        (this.els['btn-export'] as HTMLButtonElement).disabled = true;
+        this.setSiteReady(false);
       }
     } catch {
+      // 无 content script 响应（如 chrome:// 等受限页面）
       (this.els['status-dot'] as HTMLElement).className = 'status-dot inactive';
       (this.els['site-name'] as HTMLElement).textContent = '无法连接到页面';
+      this.setSiteReady(false);
     }
   }
 
-  private async startExport(): Promise<void> {
+  /** 站点就绪状态：同时控制 MD / JSONL 两个按钮的可点击 */
+  private setSiteReady(ready: boolean): void {
+    this.siteReady = ready;
+    (this.els['btn-export-md'] as HTMLButtonElement).disabled = !ready;
+    (this.els['btn-export-jsonl'] as HTMLButtonElement).disabled = !ready;
+  }
+
+  private async startExport(format: 'md' | 'jsonl'): Promise<void> {
     if (this.isExporting) return;
     this.isExporting = true;
-    const btn = this.els['btn-export'] as HTMLButtonElement;
-    btn.disabled = true;
-    btn.innerHTML = '<span>⏳ 导出中...</span>';
+    const mdBtn = this.els['btn-export-md'] as HTMLButtonElement;
+    const jlBtn = this.els['btn-export-jsonl'] as HTMLButtonElement;
+    mdBtn.disabled = true;
+    jlBtn.disabled = true;
+    const active = format === 'md' ? mdBtn : jlBtn;
+    active.innerHTML = '<span>⏳ 导出中...</span>';
     (this.els['progress-section'] as HTMLElement).classList.remove('hidden');
     (this.els['result-box'] as HTMLElement).classList.add('hidden');
     this.updateProgress(0, '正在启动...');
 
     try {
-      await chrome.tabs.sendMessage(this.currentTabId!, { action: 'export' });
+      await chrome.tabs.sendMessage(this.currentTabId!, { action: 'export', format });
     } catch (err) {
       this.showError(`发送失败: ${err}`);
     }
@@ -91,11 +111,19 @@ class PopupController {
     this.updateProgress(pct, status);
   }
 
+  /** 复位 MD / JSONL 两个按钮（标签恢复，可点性回到站点就绪状态） */
+  private resetButtons(): void {
+    const mdBtn = this.els['btn-export-md'] as HTMLButtonElement;
+    const jlBtn = this.els['btn-export-jsonl'] as HTMLButtonElement;
+    mdBtn.disabled = !this.siteReady;
+    jlBtn.disabled = !this.siteReady;
+    mdBtn.innerHTML = '<span class="btn-icon">📄</span><span>导出对话  (.md)</span>';
+    jlBtn.innerHTML = '<span class="btn-icon">🧾</span><span>导出对话  (.jsonl)</span>';
+  }
+
   private handleResult(msg: { success?: boolean; filename?: string; usedLayer?: string; messageCount?: number; error?: string }): void {
     this.isExporting = false;
-    const btn = this.els['btn-export'] as HTMLButtonElement;
-    btn.disabled = false;
-    btn.innerHTML = '<span>📥 导出对话</span>';
+    this.resetButtons();
     (this.els['progress-section'] as HTMLElement).classList.add('hidden');
 
     if (msg.success) {
@@ -110,9 +138,7 @@ class PopupController {
 
   private showError(msg: string): void {
     this.isExporting = false;
-    const btn = this.els['btn-export'] as HTMLButtonElement;
-    btn.disabled = false;
-    btn.innerHTML = '<span>📥 导出对话</span>';
+    this.resetButtons();
     (this.els['progress-section'] as HTMLElement).classList.add('hidden');
     (this.els['result-box'] as HTMLElement).className = 'result error';
     (this.els['result-box'] as HTMLElement).textContent = `❌ ${msg}`;

@@ -49,14 +49,63 @@ export class MarkdownExporter {
     return lines.join('\n');
   }
 
-  /** 触发放下载 */
+  /** 触发放下载（Markdown） */
   download(conv: Conversation): DownloadResult {
-    const markdown = this.export(conv);
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    return this.downloadAs(conv, 'md');
+  }
+
+  /** 触发放下载（JSONL） */
+  downloadJSONL(conv: Conversation): DownloadResult {
+    return this.downloadAs(conv, 'jsonl');
+  }
+
+  /**
+   * 序列化为 JSONL：首行会话元数据，其后每行一条消息。
+   * 每条消息单字段 content（消息正文）：有 htmlContent 时转 Markdown，否则为纯文本——与主流
+   * agent 会话记录格式（OpenAI messages 风格 role/content）一致，不含 HTML、无冗余字段。
+   */
+  toJSONL(conv: Conversation): string {
+    if (!(conv instanceof Conversation)) {
+      throw new Error('MarkdownExporter.toJSONL() requires a Conversation instance');
+    }
+    const lines: string[] = [];
+    lines.push(JSON.stringify({
+      type: 'metadata',
+      title: conv.title,
+      source: conv.source,
+      sourceLabel: conv.sourceLabel,
+      url: conv.url,
+      exportTime: conv.exportTime.toISOString(),
+      messageCount: conv.messageCount
+    }));
+    for (const msg of conv.messages) {
+      lines.push(JSON.stringify({
+        type: 'message',
+        role: msg.role,
+        content: this.messageToMarkdown(msg),
+        timestamp: msg.timestamp ? msg.timestamp.toISOString() : null,
+        attachments: msg.attachments.map(a => ({
+          type: a.type, url: a.url, name: a.name, alt: a.alt
+        }))
+      }));
+    }
+    return lines.join('\n') + '\n';
+  }
+
+  /** 单条消息的 Markdown 表示：把消息的 HTML 结构转换为 Markdown（供 JSONL 使用，避免夹杂 HTML） */
+  messageToMarkdown(msg: Message): string {
+    if (!msg.htmlContent) return msg.content;
+    return this.htmlToMarkdown(msg.htmlContent);
+  }
+
+  /** 按格式触发放下载 */
+  private downloadAs(conv: Conversation, ext: 'md' | 'jsonl'): DownloadResult {
+    const content = ext === 'jsonl' ? this.toJSONL(conv) : this.export(conv);
+    const blob = new Blob([content], {
+      type: ext === 'jsonl' ? 'application/x-ndjson;charset=utf-8' : 'text/markdown;charset=utf-8'
+    });
     const url = URL.createObjectURL(blob);
-    const safeTitle = conv.title.replace(/[\\/:*?"<>|]/g, '-')
-      .replace(/\s+/g, '_').substring(0, 100);
-    const filename = `${safeTitle}_${conv.source}.md`;
+    const filename = this.buildFilename(conv, ext);
 
     const a = document.createElement('a');
     a.href = url; a.download = filename;
@@ -65,7 +114,13 @@ export class MarkdownExporter {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    return { filename, markdown };
+    return { filename, content };
+  }
+
+  private buildFilename(conv: Conversation, ext: string): string {
+    const safeTitle = conv.title.replace(/[\\/:*?"<>|]/g, '-')
+      .replace(/\s+/g, '_').substring(0, 100);
+    return `${safeTitle}_${conv.source}.${ext}`;
   }
 
   // ── 私有方法 ──
@@ -121,8 +176,10 @@ export class MarkdownExporter {
     // 注意：必须先处理 pre:not(:has(code))，再处理 pre code。
     // 否则 pre code 替换 <code> 后同一个 <pre> 又匹配 pre:not(:has(code))，产生双重 ```
 
-    // 处理没有 <code> 的裸 <pre> 元素（先处理）
-    container.querySelectorAll('pre:not(:has(code))').forEach(pre => {
+    // 处理没有 <code> 的裸 <pre> 元素（先处理）。
+    // 不用 `pre:not(:has(code))` —— jsdom/nwsapi 在 DOM 含 `/` 类名（如 Tailwind `from-black/30`）时 :has() 编译崩溃
+    container.querySelectorAll('pre').forEach(pre => {
+      if (pre.querySelector('code')) return; // 含 <code> 的交给下一步的 pre code，避免双重 ```
       const ph = `%%CB_${counter++}%%`;
       this.codeBlockMap.set(ph, `\`\`\`\n${(pre.textContent ?? '').trim()}\n\`\`\``);
       pre.innerHTML = ph;
@@ -162,7 +219,8 @@ export class MarkdownExporter {
 
     container.querySelectorAll('code:not(pre code)').forEach(code => {
       const ph = `%%IC_${counter++}%%`;
-      this.codeBlockMap.set(ph, `\`${(code.textContent ?? '').trim()}\``);
+      // 存原始内容（不加反引号），由 convertNode 的 case 'code' 统一包裹一次，避免双反引号 ````x````
+      this.codeBlockMap.set(ph, (code.textContent ?? '').trim());
       code.innerHTML = ph;
     });
 

@@ -96,6 +96,10 @@ body {
   margin-bottom: 12px;
 }
 
+.actions .btn + .btn {
+  margin-top: 8px;
+}
+
 .btn {
   display: flex;
   align-items: center;
@@ -133,6 +137,18 @@ body {
 
 .btn-primary:active:not(:disabled) {
   transform: translateY(0);
+}
+
+/* JSONL 次按钮：浅色描边，弱于主按钮 */
+.btn-jsonl {
+  background: #fff;
+  color: #2d3436;
+  border: 1px solid #dcdde1;
+}
+
+.btn-jsonl:hover:not(:disabled) {
+  background: #f1f2f6;
+  border-color: #b2bec3;
 }
 
 .btn-secondary {

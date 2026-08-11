@@ -236,7 +236,7 @@ export class ExtractionPipeline {
 }
 
 /** 外观模式：快速导出 */
-export async function quickExport(): Promise<{ success: boolean; filename?: string; markdown?: string; usedLayer?: string; error?: string }> {
+export async function quickExport(): Promise<{ success: boolean; filename?: string; content?: string; usedLayer?: string; error?: string }> {
   const pipeline = new ExtractionPipeline();
   const exporter = new MarkdownExporter();
 
@@ -244,8 +244,8 @@ export async function quickExport(): Promise<{ success: boolean; filename?: stri
     pipeline.execute().then(result => {
       if (result.success && result.conversation) {
         try {
-          const { filename, markdown } = exporter.download(result.conversation as unknown as Conversation);
-          resolve({ success: true, filename, markdown, usedLayer: result.usedLayer });
+          const { filename, content } = exporter.download(result.conversation as unknown as Conversation);
+          resolve({ success: true, filename, content, usedLayer: result.usedLayer });
         } catch (err) {
           resolve({ success: false, error: `Download failed: ${err}` });
         }

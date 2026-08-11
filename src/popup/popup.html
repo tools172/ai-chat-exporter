@@ -11,7 +11,7 @@
     <!-- 头部 -->
     <header class="header">
       <h1 class="title">🤖 AI Chat Exporter</h1>
-      <p class="subtitle">导出对话记录为 Markdown</p>
+      <p class="subtitle">导出对话记录为 Markdown / JSONL</p>
     </header>
 
     <!-- 站点检测状态 -->
@@ -40,11 +40,15 @@
       </div>
     </section>
 
-    <!-- 操作按钮 -->
+    <!-- 操作按钮：MD 主按钮 + JSONL 次按钮 -->
     <div class="actions">
-      <button class="btn btn-primary" id="btn-export" disabled>
-        <span class="btn-icon">📥</span>
-        <span>导出对话</span>
+      <button class="btn btn-primary" id="btn-export-md" disabled>
+        <span class="btn-icon">📄</span>
+        <span>导出对话  (.md)</span>
+      </button>
+      <button class="btn btn-jsonl" id="btn-export-jsonl" disabled>
+        <span class="btn-icon">🧾</span>
+        <span>导出对话  (.jsonl)</span>
       </button>
     </div>
 

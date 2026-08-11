@@ -128,7 +128,7 @@ export interface ExporterOptions {
 
 export interface DownloadResult {
   filename: string;
-  markdown: string;
+  content: string;
 }
 
 // ═══════════════════════════════════════════
