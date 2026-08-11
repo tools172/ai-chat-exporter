@@ -26,6 +26,8 @@ export function detectSite(): SiteId {
   const map: [RegExp, SiteId][] = [
     [/chat\.deepseek\.com/, 'deepseek'],
     [/tongyi\.aliyun\.com/, 'qwen'],
+    [/qianwen\.com/, 'qwen'],
+    [/qwen\.ai/, 'qwen'],
     [/kimi\.moonshot\.cn/, 'kimi'],
     [/doubao\.com/, 'doubao'],
     [/gemini\.google\.com/, 'gemini'],

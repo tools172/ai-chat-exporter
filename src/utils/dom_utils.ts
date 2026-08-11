@@ -130,6 +130,8 @@ export class DomUtils {
     const map: [string, SiteId][] = [
       ['chat.deepseek.com', 'deepseek'],
       ['tongyi.aliyun.com', 'qwen'],
+      ['qianwen.com', 'qwen'],
+      ['qwen.ai', 'qwen'],
       ['kimi.moonshot.cn', 'kimi'],
       ['doubao.com', 'doubao'],
       ['gemini.google.com', 'gemini'],

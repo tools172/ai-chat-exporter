@@ -116,52 +116,69 @@ def quicksort(arr: List[T]) -> List[T]:
 
 // ══════════════════════════════════════════════════════
 // 千问 (Qwen) 风格 fixture
-// - React CSS Modules 的 hash class
-// - 消息使用 role="listitem"
-// - Flex 布局区分角色
+// 对齐 qianwen.com / tongyi.aliyun.com 的真实 DOM：
+// - 容器 .message-list-content-container（消息主区，非侧边栏）
+// - 每个 [data-chat-list-key] 轮次 = 1 用户提问 + 1 助手回复
+// - 用户卡片 .question-text-card，助手卡片 .qk-markdown
+// - 段落用 div.qk-md-paragraph（不是 <p>），由提取器归一化
 // ══════════════════════════════════════════════════════
+
+/** 构造一个千问轮次：用户提问卡片 + 助手 qk-markdown 回复 */
+function qwenTurn(key: string, question: string, answerHtml: string): string {
+  return `
+        <div data-chat-list-key="${key}-question" data-chat-list-index="0">
+          <div class="chat-round last-message-item" data-chat="${key}" data-chat-pos="1786431905623">
+            <div class="chat-question-wrap">
+              <div class="chat-question-card-wrap" data-chat-question-wrap="${key}">
+                <div class="message-card-wrap question" data-mt="text/plain">
+                  <div class="question-text-card">${question}</div>
+                </div>
+              </div>
+            </div>
+            <div data-chat-answers-wrap="${key}" class="chat-answers-card-wrap">
+              <div class="answer-common-card undefined" data-mt="">
+                <div class="markdown-pc-special-class">
+                  <div class="qk-markdown qk-markdown-react qk-markdown-complete" id="qk-markdown-react">
+                    ${answerHtml}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+}
 
 function createQwenFixture() {
   return `
     <div id="root">
-      <div class="a1b2c3d4" role="list" style="overflow-y: auto; height: 600px;">
-        <div class="e5f6g7h8" role="listitem" style="justify-content: flex-end; display: flex;">
-          <div class="i9j0_kl" style="margin-left: auto; background: #e3f2fd;">
-            <div class="mn_opqr">解释一下什么是 RAG</div>
-          </div>
+      <div class="sider-scrollbar">
+        <div role="list">
+          <div class="sider-item"><div class="sider-item-title">高中数学：二次函数区间极值问题</div></div>
+          <div class="sider-item"><div class="sider-item-title">HTTP响应头Cache-Control参数解析</div></div>
         </div>
-        <div class="e5f6g7h8" role="listitem" style="justify-content: flex-start; display: flex;">
-          <img class="st_uvwx" src="qwen-avatar.png" alt="千问" style="width: 32px; height: 32px; border-radius: 50%;">
-          <div class="yz_abcd" style="margin-right: auto; background: #f5f5f5;">
-            <div class="content_markdown">
-              <p><strong>RAG (Retrieval-Augmented Generation)</strong> 是一种结合检索和生成的 AI 架构。</p>
-              <h3>核心流程</h3>
+      </div>
+      <div class="message-list-scroll-container message-list-container h-full">
+        <div class="auto-center-wrapper-VqwKSm" id="pc-center-wrapper">
+          <div class="message-list-content-container">
+            ${qwenTurn('t1', '解释一下什么是 RAG', `
+              <div class="qk-md-paragraph"><span class="qk-md-text complete"><strong>RAG (Retrieval-Augmented Generation)</strong> 是一种结合检索和生成的 AI 架构。</span></div>
+              <h3 class="qk-md-head"><span class="qk-md-text complete">核心流程</span></h3>
               <ol>
                 <li><strong>索引</strong>：将文档分块并向量化</li>
                 <li><strong>检索</strong>：根据查询找到相关文档</li>
                 <li><strong>生成</strong>：将检索结果作为上下文交给 LLM</li>
               </ol>
               <blockquote>RAG 有效减少了幻觉问题</blockquote>
-            </div>
-          </div>
-        </div>
-        <div class="e5f6g7h8" role="listitem" style="justify-content: flex-end; display: flex;">
-          <div class="i9j0_kl" style="margin-left: auto; background: #e3f2fd;">
-            <div class="mn_opqr">如何优化检索效果？</div>
-          </div>
-        </div>
-        <div class="e5f6g7h8" role="listitem" style="justify-content: flex-start; display: flex;">
-          <img class="st_uvwx" src="qwen-avatar.png" alt="千问" style="width: 32px; height: 32px; border-radius: 50%;">
-          <div class="yz_abcd" style="margin-right: auto; background: #f5f5f5;">
-            <div class="content_markdown">
-              <p>优化检索效果可以从以下几方面入手：</p>
+            `)}
+            ${qwenTurn('t2', '如何优化检索效果？', `
+              <div class="qk-md-paragraph"><span class="qk-md-text complete">优化检索效果可以从以下几方面入手：</span></div>
               <table>
                 <tr><th>方向</th><th>方法</th><th>效果</th></tr>
                 <tr><td>文档处理</td><td>更好的分块策略</td><td>提高召回率</td></tr>
                 <tr><td>向量模型</td><td>使用更优的 Embedding</td><td>提升语义匹配</td></tr>
                 <tr><td>重排序</td><td>Cross-encoder 重排</td><td>提高精度</td></tr>
               </table>
-            </div>
+            `)}
           </div>
         </div>
       </div>

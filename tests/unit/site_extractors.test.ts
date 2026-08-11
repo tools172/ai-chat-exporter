@@ -8,14 +8,12 @@ describe('QwenExtractor', () => {
   beforeEach(() => { ex = new QwenExtractor(); (global as any).setPageURL('https://tongyi.aliyun.com/qianwen/chat'); });
 
   test('检测站点', () => { expect((global as any).chrome).toBeDefined(); });
-  test('容器 role="list"', () => { document.body.innerHTML = (fix as any).createQwenFixture(); expect((ex as any).findContainer()!.getAttribute('role')).toBe('list'); });
+  test('容器为消息主区（非侧边栏）', () => { document.body.innerHTML = (fix as any).createQwenFixture(); const c = (ex as any).findContainer()!; expect(c.classList.contains('message-list-content-container')).toBe(true); expect(c.querySelector('[data-chat-list-key]')).not.toBeNull(); });
   test('提取4条消息', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); const msgs = await (ex as any).extractMessages((ex as any).findContainer()!); expect(msgs.length).toBeGreaterThanOrEqual(2); });
-  test('flex-end→用户', () => { const e = document.createElement('div'); const p = document.createElement('div'); p.style.display = 'flex'; p.style.justifyContent = 'flex-end'; p.appendChild(e); document.body.appendChild(p); expect((ex as any).detectRole(e)).toBe('user'); document.body.removeChild(p); });
   test('表格内容存在', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); const msgs = await (ex as any).extractMessages((ex as any).findContainer()!); const html = msgs.map((m: Message) => m.htmlContent).join(' '); expect(html).toContain('文档处理'); });
   test('blockquote 存在', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); const msgs = await (ex as any).extractMessages((ex as any).findContainer()!); expect(msgs.some((m: Message) => m.content.includes('幻觉'))).toBe(true); });
   test('有序列表提取', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); const msgs = await (ex as any).extractMessages((ex as any).findContainer()!); expect(msgs.some((m: Message) => m.content.includes('索引'))).toBe(true); });
   test('extract() 成功', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); expect((await ex.extract()).success).toBe(true); });
-  test('flex-start→助手', () => { const e = document.createElement('div'); const p = document.createElement('div'); p.style.display = 'flex'; p.style.justifyContent = 'flex-start'; p.appendChild(e); document.body.appendChild(p); expect((ex as any).detectRole(e)).toBe('assistant'); document.body.removeChild(p); });
   test('sourceLabel 千问', async () => { document.body.innerHTML = (fix as any).createQwenFixture(); const r = await ex.extract(); expect(r.conversation!.sourceLabel).toBe('通义千问'); });
 });
 

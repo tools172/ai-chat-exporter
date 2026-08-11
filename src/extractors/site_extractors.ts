@@ -14,57 +14,96 @@ import { DomUtils } from '../utils/dom_utils';
 export class QwenExtractor extends BaseExtractor {
   constructor() { super(); this._name = '通义千问 (L1)'; this._layer = 'L1'; }
 
+  /**
+   * qianwen.com 对话主区容器。
+   * 注意：不能选 [role="list"] —— 那是侧边栏历史会话列表（react-window 虚拟列表），
+   * 会把"最近的对话标题"当成消息导出来。
+   */
+  private static readonly CONTAINERS = [
+    '.message-list-content-container',
+    '.message-list-container',
+    '.chat-room-outer-wrap',
+    '#qw-chat-content',
+    '[class*="chat-container-wrapper"]'
+  ];
+
   protected async preExtract(): Promise<void> { await this.sleep(500); }
 
   protected findContainer(): HTMLElement | null {
-    for (const sel of ['[role="list"]', '[class*="chat"] [class*="list"]', '[class*="conversation"]']) {
+    for (const sel of QwenExtractor.CONTAINERS) {
       const el = document.querySelector<HTMLElement>(sel);
-      if (el && el.children.length > 1) return el;
+      // 必须包含实际消息卡片，排除侧边栏历史列表
+      if (el && el.querySelector('[data-chat-list-key], .question-text-card, .qk-markdown')) return el;
     }
-    return super.findContainer();
+    // 兜底：通用容器但必须含消息卡片特征，避免抓到侧边栏
+    const c = super.findContainer();
+    if (c && (c.querySelector('.question-text-card') || c.querySelector('.qk-markdown'))) return c;
+    return null;
   }
 
   protected async extractMessages(container: HTMLElement): Promise<Message[]> {
-    const elements = this.findElements(container, ['[role="listitem"]', '[class*="message-item"]', '[class*="chat-item"]']);
-    console.log(`[${this._name}] Found ${elements.length} elements`);
+    const messages: Message[] = [];
 
-    return elements
-      .map(el => {
-        const role = this.detectRole(el);
-        const content = this.extractContent(el);
-        return new Message({ role, content: content.textContent, htmlContent: content.htmlContent, attachments: content.attachments });
-      })
-      .filter(m => m.content.length >= 2);
-  }
+    // 每个 [data-chat-list-key] 轮次 = 1 条用户提问 + 1 条助手回复
+    const turns = Array.from(container.querySelectorAll<HTMLElement>('[data-chat-list-key]'));
+    console.log(`[${this._name}] Found ${turns.length} turns`);
 
-  protected detectRole(element: HTMLElement): MessageRole {
-    const cls = (element.className || '').toLowerCase();
-    if (/user|human|sent|self|right/.test(cls)) return 'user';
-    if (/assistant|ai|bot|received|left|reply/.test(cls)) return 'assistant';
+    if (turns.length > 0) {
+      for (const turn of turns) {
+        const q = turn.querySelector<HTMLElement>('.question-text-card')
+          ?? turn.querySelector<HTMLElement>('[data-chat-question-wrap]');
+        if (q) this.pushMessage(messages, 'user', q);
 
-    const parent = element.parentElement;
-    if (parent) {
-      const ps = getComputedStyle(parent);
-      if (ps.justifyContent.includes('flex-end') || ps.justifyContent.includes('end')) return 'user';
-      if (ps.justifyContent.includes('flex-start') || ps.justifyContent.includes('start')) return 'assistant';
+        const a = turn.querySelector<HTMLElement>('.qk-markdown')
+          ?? turn.querySelector<HTMLElement>('.answer-common-card');
+        if (a) this.pushMessage(messages, 'assistant', a);
+      }
+    } else {
+      // 兜底：容器内直接存在提问/回复卡片
+      console.warn(`[${this._name}] No [data-chat-list-key] turns, using direct card fallback`);
+      container.querySelectorAll<HTMLElement>('.question-text-card').forEach(q => this.pushMessage(messages, 'user', q));
+      container.querySelectorAll<HTMLElement>('.qk-markdown').forEach(a => this.pushMessage(messages, 'assistant', a));
     }
 
-    const style = getComputedStyle(element);
-    if (style.alignSelf === 'flex-end') return 'user';
-    if (style.alignSelf === 'flex-start') return 'assistant';
-
-    return super.detectRole(element);
+    console.log(`[${this._name}] Extracted ${messages.length} msgs`);
+    return messages;
   }
 
-  private findElements(container: HTMLElement, selectors: string[]): HTMLElement[] {
-    for (const sel of selectors) {
-      try {
-        const els = container.querySelectorAll<HTMLElement>(sel);
-        if (els.length > 1) return Array.from(els);
-      } catch { /* skip */ }
+  private pushMessage(messages: Message[], role: MessageRole, element: HTMLElement): void {
+    if (DomUtils.cleanText(element.textContent ?? '').length < 2) return;
+    const content = this.extractQwenContent(element);
+    messages.push(new Message({
+      role, content: content.textContent, htmlContent: content.htmlContent, attachments: content.attachments
+    }));
+  }
+
+  /** 千问段落用 div.qk-md-paragraph 而非 <p>，归一化为 <p>，避免导出时段落粘连 */
+  private extractQwenContent(element: HTMLElement): { textContent: string; htmlContent: string; attachments: Attachment[] } {
+    const clone = element.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll<HTMLElement>('div.qk-md-paragraph').forEach(p => {
+      const np = document.createElement('p');
+      np.innerHTML = p.innerHTML;
+      p.replaceWith(np);
+    });
+    // 移除 UI 噪音（图标/操作按钮）
+    ['button', '[role="button"]', 'svg', 'use', '[class*="toolbar"]', '[class*="action-btn"]'].forEach(sel => {
+      clone.querySelectorAll(sel).forEach(n => n.remove());
+    });
+    return {
+      textContent: DomUtils.cleanText(clone.textContent ?? ''),
+      htmlContent: clone.innerHTML,
+      attachments: this.extractAttachments(element)
+    };
+  }
+
+  /** 页面标题是通用品牌名（"千问-阿里 AI 助手"），用首条用户消息作会话标题更贴切 */
+  protected extractTitle(messages: Message[]): string | null {
+    const firstUser = messages.find(m => m.isUser);
+    if (firstUser && firstUser.content.length > 2) {
+      const t = firstUser.content.replace(/\s+/g, ' ').trim();
+      return t.length > 60 ? `${t.substring(0, 60)}...` : t;
     }
-    const result = DomUtils.discoverMessageElements(container);
-    return result.elements.length > 0 ? result.elements : Array.from(container.children) as HTMLElement[];
+    return super.extractTitle(messages);
   }
 }
 

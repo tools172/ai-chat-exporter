@@ -5,22 +5,16 @@
   "description": "将 AI 对话记录导出为 Markdown。TypeScript 构建，三层自愈架构。",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": [
-    "https://chat.deepseek.com/*",
-    "https://tongyi.aliyun.com/*",
-    "https://kimi.moonshot.cn/*",
-    "https://www.doubao.com/*",
-    "https://gemini.google.com/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background/service_worker.js"
   },
   "content_scripts": [{
     "matches": [
-      "https://chat.deepseek.com/*",
-      "https://tongyi.aliyun.com/*",
-      "https://kimi.moonshot.cn/*",
-      "https://www.doubao.com/*",
-      "https://gemini.google.com/*"
+      "http://*/*",
+      "https://*/*"
     ],
     "js": ["content_loader.js"],
     "run_at": "document_idle"

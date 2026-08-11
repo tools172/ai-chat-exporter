@@ -28,7 +28,16 @@ describe('StructuralExtractor (L2)', () => {
 
   describe('跨站点', () => {
     test('DeepSeek fixture', async () => { (global as any).setPageURL('https://chat.deepseek.com/'); document.body.innerHTML = (fix as any).createDeepSeekFixture(); expect((await ex.extract()).success).toBe(true); });
-    test('千问 fixture', async () => { (global as any).setPageURL('https://tongyi.aliyun.com/'); document.body.innerHTML = (fix as any).createQwenFixture(); expect((await ex.extract()).success).toBe(true); });
+    test('千问 fixture（真实 DOM 由 L1 处理，L2 优雅降级不抓侧边栏）', async () => {
+      (global as any).setPageURL('https://tongyi.aliyun.com/');
+      document.body.innerHTML = (fix as any).createQwenFixture();
+      const r = await ex.extract();
+      expect(r).not.toBeNull();
+      expect(r.layer).toBe('L2');
+      // 千问真实 DOM 是深层嵌套（.auto-center-wrapper 包裹），通用启发式无法可靠分组。
+      // 关键回归保护：L2 绝不能把侧边栏历史标题（role="list"）误当消息导出 —— 这是本次修复的核心 bug。
+      expect(r.success).toBe(false);
+    });
     test('豆包 fixture', async () => { (global as any).setPageURL('https://www.doubao.com/'); document.body.innerHTML = (fix as any).createDoubaoFixture(); const r = await ex.extract(); expect(r).not.toBeNull(); });
     test('Gemini fixture', async () => { (global as any).setPageURL('https://gemini.google.com/'); document.body.innerHTML = (fix as any).createGeminiFixture(); const r = await ex.extract(); expect(r).not.toBeNull(); });
   });
