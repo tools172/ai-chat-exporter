@@ -33,6 +33,8 @@ export interface MessageData {
   readonly htmlContent: string;
   readonly timestamp: Date | null;
   readonly attachments: readonly AttachmentData[];
+  /** 可选：内容已是 Markdown 时原样输出（如接口兜底路径），不再走 HTML→MD 或纯文本转义 */
+  readonly markdownContent?: string;
 }
 
 /** Message 可序列化格式 */

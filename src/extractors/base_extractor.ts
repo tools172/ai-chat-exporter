@@ -38,6 +38,12 @@ export abstract class BaseExtractor implements IExtractor {
   protected _layer: ExtractionLayer = 'L1';
   protected _builder: ConversationBuilder = new ConversationBuilder();
 
+  /**
+   * 为 true 时表示该提取器会自行完成滚动加载（如虚拟列表的滚动累积），
+   * pipeline 将跳过通用的 ScrollManager 自动滚动，避免重复/干扰。
+   */
+  public handlesOwnScroll = false;
+
   get name(): string { return this._name; }
   get layer(): ExtractionLayer { return this._layer; }
 

@@ -50,7 +50,9 @@ export class ExtractionPipeline {
     this.setupChain();
 
     // 步骤0：自动滚动加载完整历史（处理虚拟滚动/懒加载）
-    if (this.options.autoScroll) {
+    // 若某个提取器自行处理滚动（如 DeepSeek 虚拟列表滚动累积），则跳过通用滚动
+    const selfScroll = this.chain.some(entry => entry.extractor.handlesOwnScroll);
+    if (this.options.autoScroll && !selfScroll) {
       this.notify({ phase: 'scroll', message: '正在加载完整对话历史...' });
       try {
         const sm = new ScrollManager();

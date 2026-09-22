@@ -63,6 +63,7 @@ export class Message implements MessageData {
   public readonly htmlContent: string;
   public readonly timestamp: Date | null;
   public readonly attachments: readonly AttachmentData[];
+  public readonly markdownContent?: string;
 
   private static readonly VALID_ROLES: readonly MessageRole[] =
     ['user', 'assistant', 'system'];
@@ -73,6 +74,7 @@ export class Message implements MessageData {
     htmlContent?: string;
     timestamp?: Date | null;
     attachments?: AttachmentData[];
+    markdownContent?: string;
   }) {
     this.validateRole(params.role);
     this.role = params.role;
@@ -80,6 +82,7 @@ export class Message implements MessageData {
     this.htmlContent = params.htmlContent ?? '';
     this.timestamp = params.timestamp ?? null;
     this.attachments = Object.freeze([...(params.attachments ?? [])]);
+    this.markdownContent = params.markdownContent;
   }
 
   private validateRole(role: string): asserts role is MessageRole {

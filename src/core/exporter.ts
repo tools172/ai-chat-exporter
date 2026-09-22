@@ -94,6 +94,7 @@ export class MarkdownExporter {
 
   /** 单条消息的 Markdown 表示：把消息的 HTML 结构转换为 Markdown（供 JSONL 使用，避免夹杂 HTML） */
   messageToMarkdown(msg: Message): string {
+    if (msg.markdownContent) return msg.markdownContent;
     if (!msg.htmlContent) return msg.content;
     return this.htmlToMarkdown(msg.htmlContent);
   }
@@ -148,7 +149,9 @@ export class MarkdownExporter {
       lines.push('');
     }
 
-    if (msg.htmlContent) {
+    if (msg.markdownContent) {
+      lines.push(msg.markdownContent);
+    } else if (msg.htmlContent) {
       lines.push(this.htmlToMarkdown(msg.htmlContent));
     } else {
       lines.push(this.escapeMarkdownText(msg.content));

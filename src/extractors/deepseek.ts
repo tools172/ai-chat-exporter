@@ -9,6 +9,8 @@ import type { MessageRole } from '../core/types';
 import { BaseExtractor } from './base_extractor';
 import { Message } from '../core/message';
 import { DomUtils } from '../utils/dom_utils';
+import { crawlVirtualList } from '../utils/virtual_list_crawler';
+import { getDeepSeekApiExtraction, type DeepSeekApiResult } from './deepseek_api';
 
 // ═══════════════════════════ 选择器配置 ═══════════════════════════
 
@@ -43,10 +45,15 @@ const SEL = {
 // ═══════════════════════════ DeepSeek 提取器 ═══════════════════════════
 
 export class DeepSeekExtractor extends BaseExtractor {
+  /** 接口兜底返回的标题（优先于 document.title 使用） */
+  private apiTitle: string | null = null;
+
   constructor() {
     super();
     this._name = 'DeepSeek (L1)';
     this._layer = 'L1';
+    // DeepSeek 用虚拟列表，滚动累积由本提取器自行完成，跳过 pipeline 的通用自动滚动
+    this.handlesOwnScroll = true;
   }
 
   isSharePage(): boolean {
@@ -57,6 +64,10 @@ export class DeepSeekExtractor extends BaseExtractor {
   // ── L1 标题提取 ──
 
   protected extractTitle(_messages: Message[]): string | null {
+    if (this.apiTitle && this.apiTitle.length > 1) {
+      console.log(`[${this._name}] L1 title (api): "${this.apiTitle}"`);
+      return this.apiTitle;
+    }
     try {
       const dt = document.title || '';
       if (dt === 'DeepSeek' || dt === 'DeepSeek - 探索未至之境' || dt.includes('探索未至之境')) {
@@ -90,6 +101,65 @@ export class DeepSeekExtractor extends BaseExtractor {
   }
 
   protected async extractMessages(container: HTMLElement): Promise<Message[]> {
+    // ── 1. DOM 主线（虚拟列表走滚动累积，否则走静态 DOM）──
+    let domMessages: Message[] = [];
+    try {
+      domMessages = await this.extractFromDom(container);
+    } catch (err) {
+      console.warn(`[${this._name}] DOM extraction failed:`, err);
+    }
+    console.log(`[${this._name}] DOM extracted ${domMessages.length} msgs`);
+
+    // ── 2. 接口完整性校验 / 兜底 ──
+    let apiResult: DeepSeekApiResult | null = null;
+    try {
+      apiResult = await getDeepSeekApiExtraction();
+    } catch (err) {
+      console.warn(`[${this._name}] API extraction failed:`, err);
+    }
+
+    if (apiResult) {
+      if (apiResult.title) this.apiTitle = apiResult.title;
+      console.log(`[${this._name}] API extracted ${apiResult.messages.length} msgs`);
+      if (apiResult.messages.length > domMessages.length) {
+        console.log(`[${this._name}] API has more msgs (${apiResult.messages.length} > ${domMessages.length}), using API result`);
+        return apiResult.messages;
+      }
+    }
+
+    if (domMessages.length === 0) throw new Error('No messages extracted');
+    return domMessages;
+  }
+
+  /** DOM 提取入口：虚拟列表 → 滚动累积；否则 → 静态 DOM 提取 */
+  private async extractFromDom(container: HTMLElement): Promise<Message[]> {
+    const hasVirtualList = container.querySelectorAll<HTMLElement>('[data-virtual-list-item-key]').length > 0;
+    if (hasVirtualList) return this.crawlVirtualList(container);
+    return this.extractFromStaticDom(container);
+  }
+
+  /** 滚动虚拟列表，按 data-virtual-list-item-key 去重累积全量消息 */
+  private async crawlVirtualList(container: HTMLElement): Promise<Message[]> {
+    console.log(`[${this._name}] Virtual list detected, crawling...`);
+    return crawlVirtualList<Message>({
+      container,
+      itemSelector: '[data-virtual-list-item-key]',
+      keyAttribute: 'data-virtual-list-item-key',
+      extract: item => this.extractMessageFromItem(item)
+    });
+  }
+
+  /** 从单个虚拟列表条目抽取消息（复用角色识别 + 内容提取） */
+  private extractMessageFromItem(item: HTMLElement): Message | null {
+    const msgEl = item.querySelector<HTMLElement>('.ds-message') ?? item;
+    const role = this.detectRole(msgEl);
+    const content = this.extractContent(msgEl);
+    if (content.textContent.length < 3) return null;
+    return new Message({ role, content: content.textContent, htmlContent: content.htmlContent, attachments: content.attachments });
+  }
+
+  /** 静态 DOM 提取（保留原逻辑，供非虚拟列表页面与测试 fixture 使用） */
+  private async extractFromStaticDom(container: HTMLElement): Promise<Message[]> {
     const elements = this.findMessageElements(container);
     console.log(`[${this._name}] Found ${elements.length} elements`);
 

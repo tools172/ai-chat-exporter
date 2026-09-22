@@ -127,4 +127,47 @@ describe('DeepSeekExtractor', () => {
     test('如何开头→用户', () => { const e = document.createElement('div'); e.textContent = '如何优化这个SQL查询？'; expect((ex as any).detectRoleByContent(e)).toBe('user'); });
     test('短问句无复杂格式→用户', () => { const e = document.createElement('div'); e.textContent = '能解释一下吗？'; expect((ex as any).detectRoleByContent(e)).toBe('user'); });
   });
+
+  describe('接口兜底', () => {
+    afterEach(() => { delete (global as any).fetch; });
+
+    test('接口条数 > DOM 条数时切到接口结果，标题也来自接口', async () => {
+      document.body.innerHTML = (fix as any).createDeepSeekFixture();
+      (global as any).setPageURL('https://chat.deepseek.com/a/chat/s/sess-1');
+      (global as any).fetch = jest.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          code: 0,
+          data: {
+            biz_code: 0,
+            biz_data: {
+              chat_session: { title: '接口标题' },
+              chat_messages: [
+                { role: 'user', fragments: [{ type: 'REQUEST', content: 'q1' }] },
+                { role: 'assistant', fragments: [{ type: 'RESPONSE', content: 'a1' }] },
+                { role: 'user', fragments: [{ type: 'REQUEST', content: 'q2' }] },
+                { role: 'assistant', fragments: [{ type: 'RESPONSE', content: 'a2' }] },
+                { role: 'user', fragments: [{ type: 'REQUEST', content: 'q3' }] },
+                { role: 'assistant', fragments: [{ type: 'RESPONSE', content: 'a3' }] }
+              ]
+            }
+          }
+        })
+      }));
+
+      const r = await ex.extract();
+      expect(r.success).toBe(true);
+      expect(r.conversation!.messageCount).toBe(6);
+      expect(r.conversation!.title).toBe('接口标题');
+    });
+
+    test('DOM 正常且接口不可用时仍用 DOM', async () => {
+      document.body.innerHTML = (fix as any).createDeepSeekFixture();
+      (global as any).setPageURL('https://chat.deepseek.com/c/whatever');
+      delete (global as any).fetch;
+      const r = await ex.extract();
+      expect(r.success).toBe(true);
+      expect(r.conversation!.messageCount).toBeGreaterThanOrEqual(2);
+    });
+  });
 });

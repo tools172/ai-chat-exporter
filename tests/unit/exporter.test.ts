@@ -149,6 +149,18 @@ describe('MarkdownExporter', () => {
     const m = new Message({ role: 'assistant', content: '', htmlContent: '<div><p>Outer <em>inner <strong>deep</strong></em></p></div>' });
     expect(ex.export(mc([m]))).toContain('*inner **deep***');
   });
+  test('markdownContent 原样直出（不转义）', () => {
+    const md = ex.export(mc([new Message({ role: 'assistant', content: 'raw', markdownContent: '# 标题\n```py\nprint(1)\n```\n*斜体*' })]));
+    expect(md).toContain('# 标题');
+    expect(md).toContain('```py');
+    expect(md).toContain('*斜体*');
+    expect(md).not.toContain('\\*斜体\\*');
+  });
+  test('markdownContent 优先于 htmlContent', () => {
+    const md = ex.export(mc([new Message({ role: 'assistant', content: '', htmlContent: '<p>html</p>', markdownContent: '**md**' })]));
+    expect(md).toContain('**md**');
+    expect(md).not.toContain('html');
+  });
 });
 
 describe('JSONL 导出', () => {
@@ -205,6 +217,13 @@ describe('JSONL 导出', () => {
     const msg = JSON.parse(jsonl.trim().split('\n')[1]);
     expect(msg.attachments).toHaveLength(1);
     expect(msg.attachments[0].url).toBe('x.jpg');
+  });
+
+  test('markdownContent 在 JSONL 中作为 content 直出', () => {
+    const conv = mc([new Message({ role: 'assistant', content: 'raw', markdownContent: '# T\n```py\nprint(1)\n```' })]);
+    const msg = JSON.parse(ex.toJSONL(conv).trim().split('\n')[1]);
+    expect(msg.content).toBe('# T\n```py\nprint(1)\n```');
+    expect(msg.htmlContent).toBeUndefined();
   });
 
   test('非 Conversation 抛错', () => {
