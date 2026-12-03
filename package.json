@@ -1,5 +1,5 @@
 {
-  "name": "ai-chat-exporter-ts",
+  "name": "ai-chat-exporter",
   "version": "2.0.0",
   "description": "Chrome extension — TypeScript edition. Three-layer self-healing architecture.",
   "private": true,

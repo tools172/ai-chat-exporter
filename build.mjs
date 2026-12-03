@@ -76,7 +76,7 @@ async function copyStatic() {
 }
 
 async function main() {
-  console.log('Building AI Chat Exporter TS...\n');
+  console.log('Building AI Chat Exporter...\n');
 
   if (PROD) {
     // One-shot build

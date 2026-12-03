@@ -50,13 +50,13 @@ jobs:
       - name: Package extension
         run: |
           mkdir -p release
-          (cd dist && zip -qr ../release/ai-chat-exporter-ts-${RELEASE_TAG}.zip .)
+          (cd dist && zip -qr ../release/ai-chat-exporter-${RELEASE_TAG}.zip .)
           ls -lh release/
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ai-chat-exporter-ts-${{ env.RELEASE_TAG }}
+          name: ai-chat-exporter-${{ env.RELEASE_TAG }}
           path: release/*.zip
           if-no-files-found: error
           retention-days: 30

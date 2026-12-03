@@ -13,12 +13,12 @@ TypeScript 重写版，与 JS 版功能一致，增加了编译期类型安全�
 | 类型系统 | JSDoc 注释 | `strict: true` 编译期检查 |
 | 模块化 | `window.X = X` 全局 | `import`/`export` ES 模块 |
 | 构建 | 无需构建 | `npm run build` → `dist/` |
-| 加载目录 | `ai_chat_exporter/` | `ai_chat_exporter_ts/dist/` |
+| 加载目录 | `ai_chat_exporter/` | `ai-chat-exporter/dist/` |
 
 ## 安装
 
 ```bash
-cd ai_chat_exporter_ts
+cd ai-chat-exporter
 npm install
 npm run build        # 编译 → dist/
 ```
@@ -26,7 +26,7 @@ npm run build        # 编译 → dist/
 1. 打开 Chrome，访问 `chrome://extensions/`
 2. 开启「开发者模式」
 3. 点击「加载已解压的扩展程序」
-4. 选择 `ai_chat_exporter_ts/dist/` 目录
+4. 选择 `ai-chat-exporter/dist/` 目录
 
 ## 开发
 
@@ -140,6 +140,6 @@ dist/
 ## CI / CD
 
 - **CI**（`.github/workflows/ci.yml`）：推送到 `main`、向 `main` 提 PR 或手动触发时，依次执行依赖安装、类型检查、测试、构建，并把 `dist/` 上传为构建产物。
-- **Release**（`.github/workflows/release.yml`）：推送 `v*` tag 或手动输入版本号时，重新执行全套验证，将 `dist/` 打包为 `ai-chat-exporter-ts-<版本>.zip`，创建 GitHub Release 并附加安装包。
+- **Release**（`.github/workflows/release.yml`）：推送 `v*` tag 或手动输入版本号时，重新执行全套验证，将 `dist/` 打包为 `ai-chat-exporter-<版本>.zip`，创建 GitHub Release 并附加安装包。
 - 环境约定：Node.js 22、pnpm 12（由 `packageManager` 固定），依赖安装使用 `--frozen-lockfile`。
 - 发布时请确保 tag 与 `package.json` 中的 `version` 一致；生成的 zip 可直接用于 `chrome://extensions` 加载或上传 Chrome Web Store。

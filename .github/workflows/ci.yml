@@ -46,7 +46,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ai-chat-exporter-ts-${{ github.sha }}
+          name: ai-chat-exporter-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 14
