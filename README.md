@@ -136,3 +136,10 @@ dist/
 ├── icons/                     # 图标
 └── manifest.json              # Chrome V3 配置
 ```
+
+## CI / CD
+
+- **CI**（`.github/workflows/ci.yml`）：推送到 `main`、向 `main` 提 PR 或手动触发时，依次执行依赖安装、类型检查、测试、构建，并把 `dist/` 上传为构建产物。
+- **Release**（`.github/workflows/release.yml`）：推送 `v*` tag 或手动输入版本号时，重新执行全套验证，将 `dist/` 打包为 `ai-chat-exporter-ts-<版本>.zip`，创建 GitHub Release 并附加安装包。
+- 环境约定：Node.js 22、pnpm 12（由 `packageManager` 固定），依赖安装使用 `--frozen-lockfile`。
+- 发布时请确保 tag 与 `package.json` 中的 `version` 一致；生成的 zip 可直接用于 `chrome://extensions` 加载或上传 Chrome Web Store。
