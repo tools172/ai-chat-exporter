@@ -54,8 +54,12 @@ async function copyStatic() {
     'manifest.json',
     'popup/popup.html',
     'popup/popup.css',
+    'icons/icon.svg',
     'icons/icon16.png',
+    'icons/icon32.png',
+    'icons/icon36.png',
     'icons/icon48.png',
+    'icons/icon64.png',
     'icons/icon128.png',
   ];
   for (const f of files) {

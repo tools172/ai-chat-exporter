@@ -49,3 +49,7 @@ credentials.json
 *.log
 *.tmp
 .cache/
+
+# WorkBuddy 本地数据 / 图标设计草稿（正式图标见 src/icons/）
+.workbuddy/
+icon-concepts/
