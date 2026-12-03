@@ -143,3 +143,4 @@ dist/
 - **Release**（`.github/workflows/release.yml`）：推送 `v*` tag 或手动输入版本号时，重新执行全套验证，将 `dist/` 打包为 `ai-chat-exporter-<版本>.zip`，创建 GitHub Release 并附加安装包。
 - 环境约定：Node.js 22、pnpm 12（由 `packageManager` 固定），依赖安装使用 `--frozen-lockfile`。
 - 发布时请确保 tag 与 `package.json` 中的 `version` 一致；生成的 zip 可直接用于 `chrome://extensions` 加载或上传 Chrome Web Store。
+- Release Notes 由 GitHub 自动生成，并按 PR 标签分类，规则见 `.github/release.yml`：`enhancement`/`feature` → 新功能，`bug`/`fix` → 问题修复，`documentation` → 文档，`dependencies` → 依赖更新，`chore`/`ci` → 维护与工程，`breaking-change` → 破坏性变更；无匹配标签的 PR 进入「其他变更」。`ignore-for-release` 标签可用于排除。
